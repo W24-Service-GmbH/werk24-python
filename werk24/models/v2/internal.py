@@ -181,6 +181,23 @@ class TechreadRequest(BaseModel):
     asks: List[AskUnion] = Field(..., description="List of asks")
     client_version: str = Field(default=__version__, description="Client version")
     max_pages: int = Field(..., ge=1, description="Maximum number of pages to process")
+    read_hard_to_read: bool = Field(
+        default=False,
+        description=(
+            "Read a page even when its resolution or its lettering is too small "
+            "to read reliably. Such a page is normally refused with "
+            "DRAWING_RESOLUTION_TOO_LOW. With this set, its results are "
+            "returned, and each message carrying them has a "
+            "DRAWING_RESOLUTION_TOO_LOW exception at the WARNING level: every "
+            "value read from that page needs a careful check."
+        ),
+    )
+    """False by default, so a server reads the request as before.
+
+    A server that predates the field ignores it, and the page is refused
+    with DRAWING_RESOLUTION_TOO_LOW at the ERROR level as before. Callers
+    must therefore handle both levels.
+    """
     supported_key_exchanges: List[str] = Field(
         default_factory=list,
         description=(
@@ -264,8 +281,11 @@ class TechreadExceptionType(str, Enum):
     """
 
     DRAWING_RESOLUTION_TOO_LOW = "DRAWING_RESOLUTION_TOO_LOW"
-    """ The resolution (dots per inch) was too low to be
-    processed
+    """ The page was too small to read reliably: its resolution
+    (dots per inch) was too low, or most of its lettering was too
+    small. At the ERROR level the page was not read. At the WARNING
+    level (only when the request set ``read_hard_to_read``) it was
+    read anyway, and every value from it needs a careful check.
     """
 
     DRAWING_CONTENT_NOT_UNDERSTOOD = "DRAWING_CONTENT_NOT_UNDERSTOOD"

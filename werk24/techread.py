@@ -763,6 +763,7 @@ class Werk24Client:
         encryption_keys: Optional[EncryptionKeys] = None,
         priority: Optional[str] = None,
         total_timeout: Optional[float] = None,
+        read_hard_to_read: bool = False,
     ):
         """
         Read the drawing and call hooks for each message.
@@ -780,6 +781,8 @@ class Werk24Client:
             Valid values are "PRIO1" (Express), "PRIO2" (Priority) and
             "PRIO3" (Best-effort), case-insensitive.
             If not specified, the account's default tier is used.
+        - read_hard_to_read (bool, optional): Read pages that are too small
+            to read reliably instead of refusing them. See ``read_drawing``.
 
         Raises:
         ------
@@ -798,6 +801,7 @@ class Werk24Client:
             encryption_keys=encryption_keys,
             priority=priority,
             total_timeout=total_timeout,
+            read_hard_to_read=read_hard_to_read,
         ):
             await self.call_hooks_for_message(message, hooks)
 
@@ -809,6 +813,7 @@ class Werk24Client:
         encryption_keys: Optional[EncryptionKeys] = None,
         priority: Optional[str] = None,
         total_timeout: Optional[float] = None,
+        read_hard_to_read: bool = False,
     ) -> AsyncGenerator[TechreadMessage, None, None]:
         """
         Read the drawing and return the extracted text.
@@ -834,6 +839,14 @@ class Werk24Client:
             Valid values are "PRIO1" (Express), "PRIO2" (Priority) and
             "PRIO3" (Best-effort), case-insensitive.
             If not specified, the account's default tier is used.
+        - read_hard_to_read (bool, optional): Read a page whose resolution
+            or lettering is too small to read reliably, instead of refusing
+            it. Its results are returned, and each message carrying them has
+            a ``DRAWING_RESOLUTION_TOO_LOW`` exception at the WARNING level,
+            so ``is_successful`` stays True: show that warning, and have every
+            value from that page checked. A server that does not know the
+            option still refuses the page at the ERROR level. Defaults to
+            False.
 
         Yields:
         ------
@@ -927,7 +940,9 @@ class Werk24Client:
             return
 
         # Initiate the request
-        init_message, init_response = await self.init_request(asks, max_pages)
+        init_message, init_response = await self.init_request(
+            asks, max_pages, read_hard_to_read=read_hard_to_read
+        )
         # The connection the request is bound to. The API scopes a request to
         # the connection that INITIALIZEd it, so READ must go out on this one.
         initialized_on = self._wss_session
@@ -1085,6 +1100,7 @@ class Werk24Client:
         self,
         asks: List[AskV2],
         max_pages: int,
+        read_hard_to_read: bool = False,
     ) -> Tuple[TechreadMessage, TechreadInitResponse]:
         """
         Initialize a new techread request.
@@ -1103,6 +1119,8 @@ class Werk24Client:
         ----
         - asks (List[W24Ask]): Asks for this request.
         - max_pages (int): Maximum pages to be read.
+        - read_hard_to_read (bool, optional): Read pages too small to read
+            reliably instead of refusing them (see ``read_drawing``).
         - drawing_filename (Optional[str]): Filename of the drawing, if any.
         - sub_account (Optional[UUID4]): Sub-account ID, if any.
 
@@ -1131,6 +1149,7 @@ class Werk24Client:
         request = TechreadRequest(
             asks=asks,
             max_pages=max_pages,
+            read_hard_to_read=read_hard_to_read,
             supported_key_exchanges=list(SUPPORTED_KEY_EXCHANGES),
         )
 
