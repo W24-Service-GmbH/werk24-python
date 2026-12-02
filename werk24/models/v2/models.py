@@ -1982,7 +1982,29 @@ class VolumeEstimate(Quantity):
 
 class ReferencePosition(BaseModel):
     """
-    Represents the position of a reference in the drawing.
+    Where a reference sits on the drawing, and where its text is.
+
+    Every feature, note and title-block entry in a response carries a
+    `reference_id`; this answer gives the position for each id. The
+    coordinates are pixels of the sheet image (`AskSheetImages`), with the
+    origin in the top-left corner and y growing downwards.
+
+    `polygon` is where the feature is, and its shape depends on the feature:
+
+    - a dimension, chamfer, thread or bore: two points, the two ends of the
+      dimension line;
+    - a radius: two points, the tip and the tail of its leader;
+    - an angle: the band of its arc, or the box of a leader callout;
+    - a GD&T frame: the outline of the frame;
+    - a surface roughness: the outline of the symbol;
+    - a title-block entry, a general tolerance, a material or a bill of
+      material: the outline of the table cell;
+    - a note or a callout: the outline of its text.
+
+    `label_polygon` is the area of the text alone, the same four-corner
+    rectangle for every kind of feature. To highlight or balloon what a
+    person reads, use `label_polygon`; to draw where the feature itself
+    lies, use `polygon`.
     """
 
     reference_id: int = Field(
@@ -1990,7 +2012,18 @@ class ReferencePosition(BaseModel):
         description="Reference ID to identify the object.",
         examples=[12345],
     )
-    polygon: Optional[Polygon]
+    polygon: Optional[Polygon] = Field(
+        ...,
+        description=(
+            "Where the feature lies on the sheet image. Two points for a "
+            "feature drawn as a line (a dimension: the two ends of its "
+            "dimension line; a radius: the tip and the tail of its leader), "
+            "an outline of three or more points otherwise (a GD&T frame, a "
+            "roughness symbol, a table cell, a note, the band of an angle). "
+            "No coordinates when the reference has no single place on the "
+            "drawing, such as the projection method."
+        ),
+    )
     label_polygon: Optional[Polygon] = Field(
         None,
         description=(
@@ -1998,10 +2031,16 @@ class ReferencePosition(BaseModel):
             "value of a dimension, as the four corners of the smallest "
             "rectangle around it. The rectangle turns with the text, so a "
             "rotated label is enclosed without any calculation on your side. "
-            "The corners start at the top-left of the text as it is read and "
-            "go clockwise, so the first edge runs along the text. Same "
-            "coordinate space as `polygon`. None when the reference has no "
-            "text of its own, or when the server did not send it."
+            "The corners start at the top-left of the text and go clockwise "
+            "on the page, so the first edge runs along the text. Drawings "
+            "are written to be read from the bottom or from the right of the "
+            "sheet, so a text whose rectangle is wider than it is tall reads "
+            "left to right, and one that is taller than wide reads bottom to "
+            "top. Sent for every reference with text of its own; where "
+            "`polygon` already outlines the text (a GD&T frame, a table "
+            "cell), it is that outline's rectangle. Same coordinate space as "
+            "`polygon`. None when the reference has no text of its own, or "
+            "when the server did not send it."
         ),
     )
 
