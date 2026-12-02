@@ -1991,6 +1991,19 @@ class ReferencePosition(BaseModel):
         examples=[12345],
     )
     polygon: Optional[Polygon]
+    label_polygon: Optional[Polygon] = Field(
+        None,
+        description=(
+            "The area of the text that belongs to the reference, such as the "
+            "value of a dimension, as the four corners of the smallest "
+            "rectangle around it. The rectangle turns with the text, so a "
+            "rotated label is enclosed without any calculation on your side. "
+            "The corners start at the top-left of the text as it is read and "
+            "go clockwise, so the first edge runs along the text. Same "
+            "coordinate space as `polygon`. None when the reference has no "
+            "text of its own, or when the server did not send it."
+        ),
+    )
 
 
 class RedactionKeyword(BaseModel):
