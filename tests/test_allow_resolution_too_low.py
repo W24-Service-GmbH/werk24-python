@@ -2,8 +2,8 @@
 
 Such a page is refused with DRAWING_RESOLUTION_TOO_LOW at the ERROR level.
 A caller that shows every value to a person for a careful check can ask for
-it to be read anyway: ``read_hard_to_read`` on the request. The results then
-arrive, and the same exception type rides on them at the WARNING level.
+it to be read anyway: ``allow_resolution_too_low`` on the request. The
+results then arrive, and the same exception type rides on them at the WARNING level.
 """
 
 import json
@@ -23,18 +23,18 @@ from werk24.models.v2.internal import (
 
 def test_off_by_default():
     request = TechreadRequest(asks=[AskMetaData()], max_pages=1)
-    assert request.read_hard_to_read is False
+    assert request.allow_resolution_too_low is False
 
 
 def test_a_request_without_the_field_reads_as_off():
     """What a server makes of a request from a client that predates it."""
     body = json.dumps({"asks": [{"ask_type": "META_DATA"}], "max_pages": 1})
-    assert TechreadRequest.model_validate_json(body).read_hard_to_read is False
+    assert TechreadRequest.model_validate_json(body).allow_resolution_too_low is False
 
 
 def test_it_travels_in_the_request():
-    request = TechreadRequest(asks=[AskMetaData()], max_pages=1, read_hard_to_read=True)
-    assert json.loads(request.model_dump_json())["read_hard_to_read"] is True
+    request = TechreadRequest(asks=[AskMetaData()], max_pages=1, allow_resolution_too_low=True)
+    assert json.loads(request.model_dump_json())["allow_resolution_too_low"] is True
 
 
 def _client_answering_initialize():
@@ -61,11 +61,11 @@ def _client_answering_initialize():
 async def test_init_request_sends_what_it_was_given(value):
     client = _client_answering_initialize()
     try:
-        await client.init_request([AskMetaData()], 1, read_hard_to_read=value)
+        await client.init_request([AskMetaData()], 1, allow_resolution_too_low=value)
     except Exception:  # noqa: BLE001 - only the sent request matters here
         pass
     sent = json.loads(client._send_command.await_args.args[1])
-    assert sent["read_hard_to_read"] is value
+    assert sent["allow_resolution_too_low"] is value
 
 
 @pytest.mark.asyncio
@@ -76,7 +76,7 @@ async def test_init_request_keeps_it_off_unless_asked():
     except Exception:  # noqa: BLE001
         pass
     sent = json.loads(client._send_command.await_args.args[1])
-    assert sent["read_hard_to_read"] is False
+    assert sent["allow_resolution_too_low"] is False
 
 
 def test_the_warning_keeps_the_results():
