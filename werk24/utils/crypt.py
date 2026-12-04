@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import warnings
 from typing import NamedTuple, Optional, Tuple, Union
 
 from cryptography.hazmat.backends import default_backend
@@ -300,24 +301,53 @@ def generate_new_hybrid_key_pair(passphrase: bytes) -> Tuple[bytes, bytes]:
     return private_pem, public_pem
 
 
+#: ``generate_new_key_pair`` key types.
+KEY_TYPE_HYBRID = "x25519-mlkem768"
+KEY_TYPE_RSA = "rsa"
+
+_LEGACY_KEY_WARNING = (
+    "{what} RSA or X25519 alone, which a quantum computer can break. These "
+    "key types are deprecated and the API stops accepting them for "
+    "end-to-end encryption; use a hybrid key from generate_new_key_pair()."
+)
+
+
+def _warn_legacy(what: str, stacklevel: int = 3) -> None:
+    warnings.warn(
+        _LEGACY_KEY_WARNING.format(what=what), DeprecationWarning, stacklevel=stacklevel
+    )
+
+
 def generate_new_key_pair(
     passphrase: bytes,
     public_exponent=65537,
     key_size=2048,
+    key_type: str = KEY_TYPE_HYBRID,
 ) -> Tuple[bytes, bytes]:
     """
-    Generate a new RSA key pair and return the private and public key as PEM encoded bytes.
+    Generate a new key pair and return the private and public key as PEM encoded bytes.
+
+    By default the key pair is the post-quantum hybrid of X25519 and
+    ML-KEM-768 (see :func:`generate_new_hybrid_key_pair`): two PEM blocks
+    each. ``key_type="rsa"`` still makes an RSA key, with a
+    ``DeprecationWarning``.
 
     Args:
     ----
     - passphrase (bytes): The passphrase to encrypt the private key with.
-    - public_exponent (int): The public exponent to use for the key pair. Default is 65537.
-    - key_size (int): The size of the key in bits. Default is 2048.
+    - public_exponent (int): RSA only. The public exponent. Default is 65537.
+    - key_size (int): RSA only. The size of the key in bits. Default is 2048.
+    - key_type (str): ``"x25519-mlkem768"`` (default) or ``"rsa"`` (deprecated).
 
     Returns:
     -------
     tuple[bytes, bytes]: The private key and public key as PEM encoded bytes.
     """
+    if key_type == KEY_TYPE_HYBRID:
+        return generate_new_hybrid_key_pair(passphrase)
+    if key_type != KEY_TYPE_RSA:
+        raise ValueError(f"key_type must be {KEY_TYPE_HYBRID!r} or {KEY_TYPE_RSA!r}.")
+    _warn_legacy("generate_new_key_pair(key_type='rsa') makes", stacklevel=3)
     try:
         # Validate parameters
         if not isinstance(passphrase, bytes):
@@ -327,31 +357,23 @@ def generate_new_key_pair(
         if key_size < 2048:
             raise ValueError("Key size must be at least 2048 bits for security.")
 
-        # Generate the private key
         private_key = rsa.generate_private_key(
             public_exponent=public_exponent,
             key_size=key_size,
             backend=BACKEND,
         )
-
-        # Serialize the private key with passphrase encryption
         private_key_pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.BestAvailableEncryption(passphrase),
         )
-
-        # Serialize the public key
-        public_key = private_key.public_key()
-        public_key_pem = public_key.public_bytes(
+        public_key_pem = private_key.public_key().public_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PublicFormat.SubjectPublicKeyInfo,
         )
-
         return private_key_pem, public_key_pem
 
     except Exception as e:
-        # Provide a generic error message for unexpected issues
         raise RuntimeError(f"Failed to generate RSA key pair: {e}") from e
 
 
@@ -388,6 +410,7 @@ def encrypt_with_public_key(
         # X25519 + ML-KEM-768: safe as long as either holds.
         aes_key, key_block = hybrid_encapsulate(public_key)
     elif isinstance(public_key, x25519.X25519PublicKey):
+        _warn_legacy("encrypt_with_public_key() was given")
         # ECIES. The AES key comes from an exchange with a throwaway key
         # pair, so nothing is wrapped and nothing is transmitted but the
         # ephemeral public half.
@@ -399,6 +422,7 @@ def encrypt_with_public_key(
         )
     else:
         # RSA-OAEP key wrapping, the original format.
+        _warn_legacy("encrypt_with_public_key() was given")
         aes_key = os.urandom(32)  # 256-bit AES key
         key_block = public_key.encrypt(
             aes_key,

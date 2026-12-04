@@ -31,6 +31,15 @@ from werk24.utils.crypt import (
 )
 
 PASSPHRASE = b"correct horse battery staple"
+
+def _legacy_rsa_key_pair():
+    """An RSA key pair, the deprecated type, without the warning it raises."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return generate_new_key_pair(PASSPHRASE, key_type="rsa")
+
 DRAWING = os.urandom(50_000)
 
 
@@ -144,7 +153,7 @@ class TestKeyFormat(unittest.TestCase):
 
     def test_only_the_hybrid_counts_as_post_quantum(self):
         _, hybrid_pem = generate_new_hybrid_key_pair(PASSPHRASE)
-        _, rsa_pem = generate_new_key_pair(PASSPHRASE)
+        _, rsa_pem = _legacy_rsa_key_pair()
         x_pem = _pem_public(x25519.X25519PrivateKey.generate().public_key())
         self.assertTrue(is_post_quantum_public_key(hybrid_pem))
         self.assertFalse(is_post_quantum_public_key(rsa_pem))
@@ -154,7 +163,7 @@ class TestKeyFormat(unittest.TestCase):
 
 class TestOldFormatsStillWork(unittest.TestCase):
     def test_rsa(self):
-        private_pem, public_pem = generate_new_key_pair(PASSPHRASE)
+        private_pem, public_pem = _legacy_rsa_key_pair()
         package = encrypt_with_public_key(public_pem, DRAWING)
         self.assertEqual(
             decrypt_with_private_key(private_pem, PASSPHRASE, package), DRAWING
@@ -196,3 +205,43 @@ class TestOfferedOnlyWhenSupported(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHybridIsTheDefaultAndLegacyIsDeprecated(unittest.TestCase):
+    def test_generate_new_key_pair_makes_a_hybrid_key_by_default(self):
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            private_pem, public_pem = generate_new_key_pair(PASSPHRASE)
+        self.assertIsInstance(load_public_key(public_pem), HybridPublicKey)
+        self.assertIsInstance(load_private_key(private_pem, PASSPHRASE), HybridPrivateKey)
+
+    def test_an_rsa_key_pair_raises_a_deprecation_warning(self):
+        with self.assertWarns(DeprecationWarning):
+            generate_new_key_pair(PASSPHRASE, key_type="rsa")
+
+    def test_an_unknown_key_type_is_refused(self):
+        with self.assertRaises(ValueError):
+            generate_new_key_pair(PASSPHRASE, key_type="dsa")
+
+    def test_encrypting_to_a_legacy_key_raises_a_deprecation_warning(self):
+        x_pem = _pem_public(x25519.X25519PrivateKey.generate().public_key())
+        with self.assertWarns(DeprecationWarning):
+            encrypt_with_public_key(x_pem, DRAWING)
+
+    def test_the_hybrid_and_old_packages_raise_no_warning_on_decrypt(self):
+        import warnings
+
+        _, hybrid_public = generate_new_key_pair(PASSPHRASE)
+        rsa_private, rsa_public = _legacy_rsa_key_pair()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            old_package = encrypt_with_public_key(rsa_public, DRAWING)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            encrypt_with_public_key(hybrid_public, DRAWING)
+            # An old file must still open quietly.
+            self.assertEqual(
+                decrypt_with_private_key(rsa_private, PASSPHRASE, old_package), DRAWING
+            )

@@ -49,6 +49,15 @@ class _StopAfterSend(Exception):
 
 
 PASSPHRASE = b"a-master-key"
+
+def _legacy_rsa_key_pair():
+    """An RSA key pair, the deprecated type, without the warning it raises."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return generate_new_key_pair(PASSPHRASE, key_type="rsa")
+
 DRAWING = b"%PDF-1.7\n" + b"a drawing" * 5000
 
 
@@ -143,14 +152,14 @@ class TestTheRsaFormatIsUntouched(unittest.TestCase):
     """Every account not yet on X25519 keeps working, unchanged."""
 
     def test_a_drawing_survives_the_round_trip(self):
-        private_pem, public_pem = generate_new_key_pair(PASSPHRASE)
+        private_pem, public_pem = _legacy_rsa_key_pair()
         package = encrypt_with_public_key(public_pem, DRAWING)
         self.assertEqual(
             decrypt_with_private_key(private_pem, PASSPHRASE, package), DRAWING
         )
 
     def test_the_package_still_opens_with_the_wrapped_aes_key(self):
-        private_pem, public_pem = generate_new_key_pair(PASSPHRASE)
+        private_pem, public_pem = _legacy_rsa_key_pair()
         package = encrypt_with_public_key(public_pem, DRAWING)
         overhead = len(package) - len(DRAWING)
         # RSA-2048: 256 bytes of wrapped key, then the same IV and tag.
