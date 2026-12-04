@@ -49,7 +49,11 @@ from werk24._version import __version__
 # package after both. _trigger_asks_exception then raised TypeError on every
 # refused upload instead of reporting the refusal per ask.
 from werk24.models.v2.internal import SUPPORTED_KEY_EXCHANGES, TechreadException
-from werk24.utils.crypt import decrypt_with_private_key, encrypt_with_public_key
+from werk24.utils.crypt import (
+    decrypt_with_private_key,
+    encrypt_with_public_key,
+    is_post_quantum_public_key,
+)
 from werk24.utils.defaults import Settings
 from werk24.utils.exceptions import (
     FILE_SIZE_DOCS_URL,
@@ -958,6 +962,15 @@ class Werk24Client:
         if init_response.public_key:
             server_public_key = init_response.public_key.encode("utf-8")
             logger.info("Public key provided by the server.")
+            if not is_post_quantum_public_key(server_public_key):
+                logger.warning(
+                    "The drawing is end-to-end encrypted with a key exchange "
+                    "that is not safe against a quantum computer (RSA or "
+                    "X25519 alone), which the API is retiring. Install the "
+                    "cryptography wheel from PyPI (or one built against "
+                    "OpenSSL 3.5 or newer) so this client can offer the "
+                    "X25519 + ML-KEM-768 hybrid."
+                )
         else:
             logger.info(
                 "No public key provided. Consider upgrading to a higher service level "
@@ -2354,6 +2367,13 @@ class Werk24Client:
         if client_public_key_pem:
             message["public_key"] = client_public_key_pem.decode("utf-8")
             logger.debug("Public key added to message")
+            if not is_post_quantum_public_key(client_public_key_pem):
+                logger.warning(
+                    "Your end-to-end key for results is RSA or X25519, which "
+                    "a quantum computer can break and which the API is "
+                    "retiring. Create a hybrid key with "
+                    "werk24.utils.crypt.generate_new_hybrid_key_pair()."
+                )
 
         # Include priority in message if specified (ensure uppercase)
         if priority:

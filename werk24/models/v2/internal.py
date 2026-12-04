@@ -14,7 +14,7 @@ from pydantic import (
     field_validator,
 )
 
-from werk24 import __version__
+from werk24 import __version__, _crypto_support
 from werk24.models.v1.ask import (
     W24AskResponse,
     W24AskType,
@@ -171,10 +171,26 @@ class TechreadMessageSubtype(str, Enum):
 KEY_EXCHANGE_RSA_OAEP = "rsa-oaep"
 KEY_EXCHANGE_X25519 = "x25519"
 
-#: What this client supports, best first. RSA stays in the list: the server
-#: chooses, and until every consumer of the private half understands X25519
-#: it may still choose RSA.
-SUPPORTED_KEY_EXCHANGES = [KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP]
+#: The hybrid of X25519 and ML-KEM-768 (FIPS 203), safe against a quantum
+#: computer as long as either half holds. See ``werk24.utils.crypt``.
+KEY_EXCHANGE_X25519_MLKEM768 = "x25519-mlkem768"
+
+
+def _supported_key_exchanges() -> List[str]:
+    """What this installation can encrypt to, best first.
+
+    The hybrid only where the installed cryptography has ML-KEM: offering it
+    without would get a key this client cannot load. RSA stays in the list:
+    the server chooses.
+    """
+    exchanges = [KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP]
+    if _crypto_support.mlkem_supported():
+        exchanges.insert(0, KEY_EXCHANGE_X25519_MLKEM768)
+    return exchanges
+
+
+#: What this client supports, best first.
+SUPPORTED_KEY_EXCHANGES = _supported_key_exchanges()
 
 
 class TechreadRequest(BaseModel):
