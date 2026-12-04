@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.asymmetric import x25519
 from werk24.models.v2.internal import (
     KEY_EXCHANGE_RSA_OAEP,
     KEY_EXCHANGE_X25519,
+    KEY_EXCHANGE_X25519_MLKEM768,
     SUPPORTED_KEY_EXCHANGES,
     TechreadRequest,
 )
@@ -157,9 +158,12 @@ class TestTheRsaFormatIsUntouched(unittest.TestCase):
 
 
 class TestTheCapabilityIsDeclaredNotAssumed(unittest.TestCase):
-    def test_this_client_declares_both(self):
+    def test_this_client_declares_all_three_best_first(self):
+        # The hybrid leads wherever cryptography has ML-KEM, which the
+        # pinned wheel does.
         self.assertEqual(
-            SUPPORTED_KEY_EXCHANGES, [KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP]
+            SUPPORTED_KEY_EXCHANGES,
+            [KEY_EXCHANGE_X25519_MLKEM768, KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP],
         )
 
     def test_a_request_from_an_older_client_declares_nothing(self):
@@ -198,7 +202,7 @@ class TestTheCapabilityIsDeclaredNotAssumed(unittest.TestCase):
         payload = json.loads(sent["message"])
         self.assertEqual(
             payload["supported_key_exchanges"],
-            [KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP],
+            [KEY_EXCHANGE_X25519_MLKEM768, KEY_EXCHANGE_X25519, KEY_EXCHANGE_RSA_OAEP],
         )
 
 
