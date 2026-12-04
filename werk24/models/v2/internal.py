@@ -524,6 +524,9 @@ class TechreadWithCallbackPayload(BaseModel):
     ----------
     - asks (List[W24AskUnion]): List of asks specifying the required information.
     - callback_url (HttpUrl): The URL to call once processing is completed.
+      Must be an https:// URL on port 443 (or with no port). Plain http://
+      URLs are refused, because results and callback headers would otherwise
+      travel unencrypted.
     - callback_headers (Optional[Dict[str, str]]): Headers to include with the callback
       request.
     - max_pages (int): Maximum number of pages to process. Defaults to 5.
@@ -539,7 +542,11 @@ class TechreadWithCallbackPayload(BaseModel):
 
     callback_url: HttpUrl = Field(
         ...,
-        description="The URL to which the API will send the callback request after processing is completed.",
+        description=(
+            "The URL to which the API will send the callback request after processing is completed. "
+            "Must be an https:// URL on port 443 (or with no port). Plain http:// URLs are refused, "
+            "because results and callback headers would otherwise travel unencrypted."
+        ),
     )
 
     callback_headers: Optional[Dict[str, str]] = Field(

@@ -249,6 +249,10 @@ async def read_metadata(drawing: bytes) -> List[TechreadMessage]:
 async def submit_for_callback(drawing: bytes, callback_url: str) -> Optional[str]:
     """Hand a drawing to ``read_drawing_with_callback``, once.
 
+    ``callback_url`` must be an https:// URL on port 443 (or with no port),
+    such as ``https://example.com/webhook``. Plain http:// URLs are refused,
+    because results and callback headers would otherwise travel unencrypted.
+
     Not wrapped in ``with_retries``: the client does not retry this call
     itself, and a server error here does not say whether the request was
     accepted before it failed, so sending it again can start a second read.
