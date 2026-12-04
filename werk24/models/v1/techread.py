@@ -361,7 +361,9 @@ class W24TechreadWithCallbackPayload(BaseModel):
     asks: List of asks
 
     callback_url: Callback URL that will be called once the
-        processing is completed.
+        processing is completed. Must be an https:// URL on port 443
+        (or with no port). Plain http:// URLs are refused, because results
+        and callback headers would otherwise travel unencrypted.
 
     max_pages: Maximum number of pages that shall be processed.
     """

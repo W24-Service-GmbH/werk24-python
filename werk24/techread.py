@@ -1978,6 +1978,11 @@ class Werk24Client:
         This method initializes the reading process and registers a callback URL
         that the server will use to send message responses asynchronously.
 
+        The callback URL must be an https:// URL on port 443 (or with no
+        port). Plain http:// URLs are refused with HTTP 400 when the read is
+        submitted, because results and callback headers would otherwise
+        travel unencrypted.
+
         Use a public HTTPS endpoint and acknowledge each POST with a 2xx
         response within 10 seconds. Delivery is at least once: connection
         failures, timeouts and HTTP 408, 425, 429, 500, 502, 503 or 504 may
@@ -2001,6 +2006,9 @@ class Werk24Client:
         - drawing (Union[BufferedReader, bytes]): The drawing to process.
         - asks (List[W24Ask]): List of requests specifying the desired information.
         - callback_url (str): URL to receive the callback requests.
+          Must be an https:// URL on port 443 (or with no port). Plain
+          http:// URLs are refused, because results and callback headers
+          would otherwise travel unencrypted.
         - max_pages (int, optional): Maximum number of pages to process. Defaults to 5.
         - drawing_filename (Optional[str], optional): Optional filename of the drawing.
           Defaults to None.
@@ -2019,7 +2027,8 @@ class Werk24Client:
           (401). A subclass of UnauthorizedException.
         - UnauthorizedException: Raised for a 403 that does not refuse the
           requested priority.
-        - BadRequestException: Raised when ask types are invalid.
+        - BadRequestException: Raised when ask types are invalid, or when the
+          API refuses the callback_url (400), for example a plain http:// URL.
         - InsufficientCreditsException: Raised on HTTP 429: the account's
           request quota is used up. It does not reset by waiting, so do not
           retry; top up first.
