@@ -1267,6 +1267,59 @@ class BillOfMaterialRow(BaseModel):
             "every other row."
         ),
     )
+    length: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's length column, as written on the drawing: "
+            "typically the cut length of a profile, bar or tube. None when "
+            "the table has no such column or the cell is empty."
+        ),
+        examples=["1250"],
+    )
+    dimensions: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's dimensions column, as written on the drawing. "
+            "None when the table has no such column or the cell is empty."
+        ),
+        examples=["40x40x3"],
+    )
+    surface: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's surface column, as written on the drawing: "
+            "the finish or surface treatment of the part. None when the "
+            "table has no such column or the cell is empty."
+        ),
+        examples=["galvanized"],
+    )
+    raw_part: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's raw part column, as written on the drawing: "
+            "the blank or semi-finished product the part is made from. None "
+            "when the table has no such column or the cell is empty."
+        ),
+        examples=["Round bar 30"],
+    )
+    raw_dimensions: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's raw dimensions column, as written on the "
+            "drawing: the size of the blank before machining. None when the "
+            "table has no such column or the cell is empty."
+        ),
+        examples=["Ø30x125"],
+    )
+    sheet_number: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's sheet column, as written on the drawing: the "
+            "sheet of the drawing set that shows the part. None when the "
+            "table has no such column or the cell is empty."
+        ),
+        examples=["2"],
+    )
 
 
 class BillOfMaterial(Reference):
