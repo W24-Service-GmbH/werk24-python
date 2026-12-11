@@ -11,6 +11,13 @@
 # Security updates are not version updates and keep arriving as their own
 # pull requests, as soon as an advisory is published. That is on purpose: a
 # fix for a published vulnerability should not wait for the next morning.
+#
+# Version updates wait a week: every entry has a `cooldown`, so a release is
+# proposed only once it is seven days old, and one that turns out to be
+# malicious or broken has usually been withdrawn by then. Security updates
+# ignore it. GitHub takes `cooldown` on each entry, not on the group, and a
+# key Dependabot refuses stops every version update of the repository, so
+# after changing this file check Insights > Dependency graph > Dependabot.
 
 version: 2
 
@@ -30,6 +37,8 @@ updates:
     directory: /
     multi-ecosystem-group: daily
     patterns: ["*"]
+    cooldown:
+      default-days: 7
 
   # The workflows' actions were not watched by anything, which is how they sat
   # on the Node 20 runtime until GitHub deprecated it. A major bump here is a
@@ -39,3 +48,5 @@ updates:
     directory: /
     multi-ecosystem-group: daily
     patterns: ["*"]
+    cooldown:
+      default-days: 7
