@@ -1455,6 +1455,24 @@ class Radius(Feature):
         ...,
         description="Details about the size, including type, nominal value, tolerance, and unit.",
     )
+    depth: Optional[Depth] = Field(
+        None,
+        description=(
+            "The depth of the radius, if stated: a radius milled into a face "
+            "with its depth after the depth symbol (e.g. `1.2` in `R3 ↧1.2`)."
+        ),
+        examples=[
+            Depth(
+                size=Size(
+                    size_type=SizeType.LINEAR,
+                    value=Decimal("1.2"),
+                    tolerance=None,
+                    unit="millimeter",
+                ),
+                depth_type=DepthType.SIZE,
+            )
+        ],
+    )
 
 
 class Angle(Feature):
