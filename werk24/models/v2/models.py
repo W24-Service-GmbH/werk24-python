@@ -1585,6 +1585,10 @@ class CenterHole(Feature):
     """
     Represents a center hole specified by a standard (e.g.
     `DIN 332-A 2,5x5,3`, `ISO 6411-A 2/4.25`, `DIN 332-D M16`).
+
+    A drawing may also state only whether a center hole may remain, without
+    naming a standard or a size (e.g. `Center hole permitted`). Such a center
+    hole has no `standard` and carries its `requirement`.
     """
 
     quantity: int = Field(
@@ -1593,9 +1597,13 @@ class CenterHole(Feature):
         description="The number of center holes or instances. Must be at least 1.",
         examples=[2],
     )
-    standard: str = Field(
-        ...,
-        description="The standard the center hole is specified by, as written on the drawing.",
+    standard: Optional[str] = Field(
+        None,
+        description=(
+            "The standard the center hole is specified by, as written on the "
+            "drawing, or None when the drawing names none (e.g. "
+            "`Center hole permitted`, which states only the requirement)."
+        ),
         examples=["DIN 332"],
     )
     form: Optional[str] = Field(
