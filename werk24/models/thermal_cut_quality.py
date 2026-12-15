@@ -27,3 +27,24 @@ class ThermalCutQuality(BaseModel):
         None, ge=0, le=9,
         description="Third designation digit: tolerance class.",
     )
+
+
+class ThermalCutQualityDIN2310(BaseModel):
+    """DIN 2310 designation of a thermally cut edge, as written on the drawing.
+
+    The older German designation that ISO 9013 replaced, still found on
+    drawings: ``DIN 2310-IIB`` is quality II of the cut surface and class B
+    of the dimensional tolerances. A part the drawing left off remains null;
+    nothing is converted to an ISO 9013 designation, because the classes do
+    not map one to one.
+    """
+
+    standard: Literal["DIN 2310"] = "DIN 2310"
+    cut_surface_quality: Optional[Literal["I", "II"]] = Field(
+        None,
+        description="Quality of the cut surface, as the Roman numeral the drawing wrote.",
+    )
+    dimensional_tolerance_class: Optional[Literal["A", "B"]] = Field(
+        None,
+        description="Class of the dimensional tolerances of the cut part (A or B).",
+    )

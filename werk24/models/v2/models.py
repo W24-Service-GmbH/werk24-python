@@ -10,7 +10,10 @@ from pydantic import (
     model_validator,
 )
 
-from werk24.models.thermal_cut_quality import ThermalCutQuality
+from werk24.models.thermal_cut_quality import (
+    ThermalCutQuality,
+    ThermalCutQualityDIN2310,
+)
 
 from .enums import (
     CenterHoleRequirement,
@@ -896,6 +899,10 @@ class Roughness(Feature):
     )
     thermal_cut_quality: Optional[ThermalCutQuality] = Field(
         None, description="Structured ISO 9013 cut-quality designation, if present."
+    )
+    thermal_cut_quality_din_2310: Optional[ThermalCutQualityDIN2310] = Field(
+        None,
+        description="Structured DIN 2310 cut-quality designation (the older German standard ISO 9013 replaced), if present.",
     )
 
     conditions: list[RoughnessCondition] = Field(
