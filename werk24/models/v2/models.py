@@ -1361,6 +1361,16 @@ class BillOfMaterialRow(BaseModel):
         ),
         examples=["2"],
     )
+    description: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's description column, as written on the "
+            "drawing: a free-text description of the part, kept apart from "
+            "its name in `designation`. None when the table has no such "
+            "column or the cell is empty."
+        ),
+        examples=["Welded frame, deburred and primed"],
+    )
 
 
 class BillOfMaterial(Reference):

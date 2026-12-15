@@ -3,10 +3,11 @@
 A parts list often carries more columns than position, part number,
 designation, material, quantity and weight: the cut length of a profile, the
 dimensions of the part, its surface finish, the raw part it is made from and
-that raw part's size, and the sheet of the drawing set that shows it.
-``BillOfMaterialRow`` carries each as the text the drawing wrote.
+that raw part's size, the sheet of the drawing set that shows it, and a
+free-text description of the part beside its name. ``BillOfMaterialRow``
+carries each as the text the drawing wrote.
 
-All six default to None so that a response from a server that predates them
+All seven default to None so that a response from a server that predates them
 still parses, and a client that predates them ignores them.
 """
 
@@ -21,6 +22,7 @@ COLUMNS = {
     "raw_part": "Round bar 30",
     "raw_dimensions": "Ø30x125",
     "sheet_number": "2",
+    "description": "Welded frame, deburred and primed",
 }
 
 
@@ -71,3 +73,17 @@ def test_a_column_is_text_not_a_number():
     """The cell goes out as written; a number is not a valid value."""
     with pytest.raises(ValueError):
         BillOfMaterialRow(position="1", length=1250)
+
+
+def test_the_description_is_kept_apart_from_the_designation():
+    """A parts list with a name column and a description column keeps both."""
+    row = BillOfMaterialRow.model_validate(
+        {
+            "position": "3",
+            "designation": "Frame",
+            "description": "Welded frame, deburred and primed",
+        }
+    )
+
+    assert row.designation == "Frame"
+    assert row.description == "Welded frame, deburred and primed"
