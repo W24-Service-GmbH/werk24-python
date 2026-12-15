@@ -1131,6 +1131,39 @@ class Material(BaseModel):
     )
 
 
+class GripRange(BaseModel):
+    """
+    The grip range of a fastener that clamps the material it is set in, such
+    as a blind rivet nut: the thinnest and the thickest material it can be
+    set in (e.g. `0.5-3` for a material thickness of 0.5 mm to 3 mm).
+    """
+
+    minimum: Size = Field(
+        ...,
+        description="The thinnest material the fastener can be set in.",
+        examples=[
+            Size(
+                size_type=SizeType.LINEAR,
+                value=Decimal("0.5"),
+                tolerance=None,
+                unit="millimeter",
+            )
+        ],
+    )
+    maximum: Size = Field(
+        ...,
+        description="The thickest material the fastener can be set in.",
+        examples=[
+            Size(
+                size_type=SizeType.LINEAR,
+                value=Decimal("3"),
+                tolerance=None,
+                unit="millimeter",
+            )
+        ],
+    )
+
+
 class FastenerSpecification(BaseModel):
     """
     Describes a fastener: a press-in nut (e.g. `PEM CLS-M4-2`), a weld nut
@@ -1191,6 +1224,14 @@ class FastenerSpecification(BaseModel):
                 unit="millimeter",
             )
         ],
+    )
+    grip_range: Optional[GripRange] = Field(
+        None,
+        description=(
+            "The grip range of the fastener, if stated: the material "
+            "thickness it can be set in (e.g. 0.5 mm to 3 mm for a blind "
+            "rivet nut `M8 0.5-3`)."
+        ),
     )
 
 

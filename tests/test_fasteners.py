@@ -22,6 +22,7 @@ from werk24 import (
     Fastener,
     FastenerSpecification,
     FastenerType,
+    GripRange,
     ResponseFeaturesComponentDrawing,
     Size,
     SizeType,
@@ -288,3 +289,52 @@ def test_a_bom_row_and_a_callout_describe_the_same_fastener_alike():
 
     for name in FastenerSpecification.model_fields:
         assert getattr(row.fastener, name) == getattr(callout, name)
+
+
+def _rivet_nut() -> FastenerSpecification:
+    return FastenerSpecification(
+        fastener_type=FastenerType.RIVET_NUT,
+        thread=_metric("8", "1.25"),
+        grip_range=GripRange(minimum=_mm("0.5"), maximum=_mm("3")),
+    )
+
+
+def test_a_rivet_nut_carries_its_grip_range():
+    """The material thickness a blind rivet nut can be set in: `M8 0.5-3`."""
+    nut = _rivet_nut()
+
+    assert nut.grip_range.minimum.value == Decimal("0.5")
+    assert nut.grip_range.maximum.value == Decimal("3")
+    assert nut.grip_range.minimum.unit == "millimeter"
+    restored = FastenerSpecification.model_validate_json(nut.model_dump_json())
+    assert restored == nut
+    assert isinstance(restored.grip_range, GripRange)
+
+
+def test_a_fastener_without_a_grip_range_still_parses():
+    """A server that predates the field sends none of it."""
+    assert _press_in_nut().grip_range is None
+    restored = FastenerSpecification.model_validate(
+        {"fastener_type": "RIVET_NUT", "designation": None}
+    )
+
+    assert restored.grip_range is None
+
+
+def test_a_grip_range_names_both_ends():
+    with pytest.raises(ValidationError):
+        GripRange(minimum=_mm("0.5"))
+
+
+def test_a_callout_and_a_bom_row_carry_the_same_grip_range():
+    callout = Fastener(
+        reference_id=5,
+        label="2x rivet nut M8",
+        confidence=None,
+        quantity=2,
+        **_rivet_nut().model_dump(),
+    )
+    row = BillOfMaterialRow(position="7", fastener=_rivet_nut())
+    restored = BillOfMaterialRow.model_validate_json(row.model_dump_json())
+
+    assert callout.grip_range == restored.fastener.grip_range
