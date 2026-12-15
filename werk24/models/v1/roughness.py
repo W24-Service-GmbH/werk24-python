@@ -4,9 +4,9 @@ from typing import List, Optional
 
 from pydantic import UUID4, BaseModel
 
-from werk24.models.thermal_cut_quality import (
+from werk24.models.thermal_cut_quality import (  # noqa: F401  ThermalCutQuality stays importable here
     ThermalCutQuality,
-    ThermalCutQualityDIN2310,
+    ThermalCutQualityType,
 )
 
 from .base_feature import W24BaseFeatureModel
@@ -367,9 +367,7 @@ class W24RoughnessLabel(BaseModel):
 
     waviness: Optional[W24RoughnessWaviness]
 
-    thermal_cut_quality: Optional[ThermalCutQuality] = None
-
-    thermal_cut_quality_din_2310: Optional[ThermalCutQualityDIN2310] = None
+    thermal_cut_quality: Optional[ThermalCutQualityType] = None
 
     variable: Optional[str] = None
 
