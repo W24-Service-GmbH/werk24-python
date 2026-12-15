@@ -1369,6 +1369,16 @@ class BillOfMaterialRow(BaseModel):
         ),
         examples=["2"],
     )
+    description: Optional[str] = Field(
+        None,
+        description=(
+            "Text of the row's description column, as written on the "
+            "drawing: a free-text description of the part, kept apart from "
+            "its name in `designation`. None when the table has no such "
+            "column or the cell is empty."
+        ),
+        examples=["Welded frame, deburred and primed"],
+    )
 
 
 class BillOfMaterial(Reference):
@@ -1452,6 +1462,24 @@ class Radius(Feature):
     size: Size = Field(
         ...,
         description="Details about the size, including type, nominal value, tolerance, and unit.",
+    )
+    depth: Optional[Depth] = Field(
+        None,
+        description=(
+            "The depth of the radius, if stated: a radius milled into a face "
+            "with its depth after the depth symbol (e.g. `1.2` in `R3 ↧1.2`)."
+        ),
+        examples=[
+            Depth(
+                size=Size(
+                    size_type=SizeType.LINEAR,
+                    value=Decimal("1.2"),
+                    tolerance=None,
+                    unit="millimeter",
+                ),
+                depth_type=DepthType.SIZE,
+            )
+        ],
     )
 
 
@@ -1583,6 +1611,10 @@ class CenterHole(Feature):
     """
     Represents a center hole specified by a standard (e.g.
     `DIN 332-A 2,5x5,3`, `ISO 6411-A 2/4.25`, `DIN 332-D M16`).
+
+    A drawing may also state only whether a center hole may remain, without
+    naming a standard or a size (e.g. `Center hole permitted`). Such a center
+    hole has no `standard` and carries its `requirement`.
     """
 
     quantity: int = Field(
@@ -1591,9 +1623,13 @@ class CenterHole(Feature):
         description="The number of center holes or instances. Must be at least 1.",
         examples=[2],
     )
-    standard: str = Field(
-        ...,
-        description="The standard the center hole is specified by, as written on the drawing.",
+    standard: Optional[str] = Field(
+        None,
+        description=(
+            "The standard the center hole is specified by, as written on the "
+            "drawing, or None when the drawing names none (e.g. "
+            "`Center hole permitted`, which states only the requirement)."
+        ),
         examples=["DIN 332"],
     )
     form: Optional[str] = Field(

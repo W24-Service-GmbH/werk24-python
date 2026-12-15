@@ -167,6 +167,31 @@ def test_a_center_hole_carries_its_diameters_and_requirement():
     assert hole.requirement is CenterHoleRequirement.PERMITTED
 
 
+def test_a_center_hole_may_state_only_its_requirement():
+    """``Center hole permitted`` names no standard and no size."""
+    hole = CenterHole(
+        **_features(label="Center hole permitted"),
+        quantity=1,
+        requirement=CenterHoleRequirement.PERMITTED,
+    )
+
+    restored = CenterHole.model_validate_json(hole.model_dump_json())
+
+    assert restored == hole
+    assert restored.standard is None
+    assert restored.form is None
+    assert restored.pilot_diameter is None
+    assert restored.requirement is CenterHoleRequirement.PERMITTED
+
+
+def test_a_center_hole_from_a_server_that_always_sends_a_standard_still_parses():
+    restored = CenterHole.model_validate(
+        {**_features(label="DIN 332"), "quantity": 1, "standard": "DIN 332"}
+    )
+
+    assert restored.standard == "DIN 332"
+
+
 def test_the_response_round_trips_the_new_lists():
     response = ResponseFeaturesComponentDrawing(
         undercuts=[
