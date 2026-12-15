@@ -10,7 +10,10 @@ from pydantic import (
     model_validator,
 )
 
-from werk24.models.thermal_cut_quality import ThermalCutQuality
+from werk24.models.thermal_cut_quality import (  # noqa: F401  ThermalCutQuality stays importable here
+    ThermalCutQuality,
+    ThermalCutQualityType,
+)
 
 from .enums import (
     CenterHoleRequirement,
@@ -894,8 +897,13 @@ class Roughness(Feature):
         None,
         description="A description of the manufacturing process that affects surface roughness, if provided.",
     )
-    thermal_cut_quality: Optional[ThermalCutQuality] = Field(
-        None, description="Structured ISO 9013 cut-quality designation, if present."
+    thermal_cut_quality: Optional[ThermalCutQualityType] = Field(
+        None,
+        description=(
+            "Structured cut-quality designation of a thermally cut edge, if"
+            " present: ISO 9013, or DIN 2310 (the older German standard ISO 9013"
+            " replaced); `standard` says which."
+        ),
     )
 
     conditions: list[RoughnessCondition] = Field(
