@@ -165,6 +165,10 @@ EXCEPTION_MAP = {
 #: account's quota is used up.
 _QUOTA_EXHAUSTED_ERROR = "QUOTA_EXHAUSTED"
 
+#: The slug in ``details.error`` when a request carries a public key, but
+#: end-to-end encryption is not enabled for the account.
+_END_TO_END_NOT_BOOKED_ERROR = "END_TO_END_NOT_BOOKED"
+
 #: The ``message`` in the payload of the PROGRESS_COMPLETED message the API
 #: sends in place of an init response when the quota is used up. Compared
 #: after strip() and lower().
@@ -780,7 +784,8 @@ class Werk24Client:
         - drawing (Union[BufferedReader, bytes]): The drawing to process.
         - hooks (list[Hook]): List of hooks to call for each message.
         - max_pages (int, optional): Maximum number of pages to process.
-        - encryption_keys (Optional[EncryptionKeys], optional): Optional encryption keys.
+        - encryption_keys (Optional[EncryptionKeys], optional): Your key pair for
+            end-to-end encryption. See ``read_drawing``.
         - priority (Optional[str], optional): Optional priority level for the request.
             Valid values are "PRIO1" (Express), "PRIO2" (Priority) and
             "PRIO3" (Best-effort), case-insensitive.
@@ -837,8 +842,10 @@ class Werk24Client:
         - asks (list[AskV2]): A list of questions (asks) to provide context for reading.
         - max_pages (int, optional): Maximum number of pages to process.
             Defaults to `settings.max_pages`.
-        - encryption_keys (Optional[EncryptionKeys], optional): Optional encryption
-            keys for secure communication.
+        - encryption_keys (Optional[EncryptionKeys], optional): Your key pair for
+            end-to-end encryption, which has to be enabled for your account.
+            Without it the read stops with an ``EncryptionException`` before
+            anything is uploaded.
         - priority (Optional[str], optional): Optional priority level for the request.
             Valid values are "PRIO1" (Express), "PRIO2" (Priority) and
             "PRIO3" (Best-effort), case-insensitive.
@@ -865,6 +872,9 @@ class Werk24Client:
         - InvalidPriorityError: If the priority value is invalid.
         - PriorityTooHighError: If the requested priority is above the
             account's tier.
+        - EncryptionException: If ``encryption_keys`` are given and the server
+            offers no key to encrypt the drawing with, or if the encryption
+            fails. Nothing is uploaded.
         - InsufficientCreditsException: If the account's request quota is
             used up, whether the API refuses at initialization or at READ. A
             subclass of ServerException; never retried.
@@ -971,10 +981,16 @@ class Werk24Client:
                     "OpenSSL 3.5 or newer) so this client can offer the "
                     "X25519 + ML-KEM-768 hybrid."
                 )
-        else:
-            logger.info(
-                "No public key provided. Consider upgrading to a higher service level "
-                "if end-to-end encryption is required."
+        elif encryption_keys:
+            # Before the upload: the caller asked for end-to-end encryption,
+            # and without a server key the drawing could only go up without
+            # it. The request stays open, so the next read reconnects.
+            raise EncryptionException(
+                "End-to-end encryption was requested with encryption_keys, but "
+                "the server offered no key to encrypt the drawing with, so "
+                "nothing was uploaded. End-to-end encryption is probably not "
+                "enabled for your account: enable it, or read the drawing "
+                "without encryption_keys."
             )
 
         # Upload the drawing file
@@ -1432,6 +1448,27 @@ class Werk24Client:
         return InsufficientCreditsException("\n".join(lines))
 
     @staticmethod
+    def _encryption_exception(payload: Any) -> Optional[EncryptionException]:
+        """Return the typed exception for a public key without end-to-end
+        encryption on the account, or None.
+
+        The refusal is the error envelope with ``END_TO_END_NOT_BOOKED`` in
+        ``details.error``; its ``message`` says what to do.
+        """
+        details = payload.get("details") if isinstance(payload, dict) else None
+        if (
+            not isinstance(details, dict)
+            or details.get("error") != _END_TO_END_NOT_BOOKED_ERROR
+        ):
+            return None
+        return EncryptionException(
+            str(
+                payload.get("message")
+                or "End-to-end encryption is not enabled for this account."
+            )
+        )
+
+    @staticmethod
     def _init_quota_refusal(
         message: TechreadMessage,
     ) -> Optional[InsufficientCreditsException]:
@@ -1484,20 +1521,21 @@ class Werk24Client:
         return None
 
     @classmethod
-    async def _raise_for_priority_error(
+    async def _raise_for_refusal(
         cls,
         response: Any,
         requested_priority: Optional[str] = None,
     ) -> None:
-        """Raise the typed exception if *response* is a priority refusal.
+        """Raise the typed exception if *response* is a refusal we can name.
 
         ``_raise_for_status`` is handed the status code and nothing else, so
         by itself it answers a priority refusal on the HTTPS paths with a bare
         ``BadRequestException`` or ``UnauthorizedException`` and drops the
         tiers the server named -- even though ``read_drawing_with_callback``
-        documents both typed exceptions. Read the body first; anything that is
-        not a priority refusal falls through to the status-code mapping
-        unchanged.
+        documents both typed exceptions. A public key from an account without
+        end-to-end encryption is a 403 as well, and would read as a refused
+        token. Read the body first; anything else falls through to the
+        status-code mapping unchanged.
 
         Args:
         ----
@@ -1511,6 +1549,8 @@ class Werk24Client:
         - PriorityTooHighError: When the requested priority exceeds the
           account tier (403).
         - InvalidPriorityError: When the priority value is invalid (400).
+        - EncryptionException: When a public key was sent, but end-to-end
+          encryption is not enabled for the account (403).
         """
         if response.status not in (400, 403):
             return
@@ -1522,7 +1562,9 @@ class Werk24Client:
             # the status-code mapping rather than masking it.
             return
 
-        exception = cls._priority_exception(payload, requested_priority)
+        exception = cls._priority_exception(
+            payload, requested_priority
+        ) or cls._encryption_exception(payload)
         if exception is not None:
             raise exception
 
@@ -2038,8 +2080,9 @@ class Werk24Client:
         ------
         - ApiTokenRejectedException: Raised when the API refuses the API token
           (401). A subclass of UnauthorizedException.
-        - UnauthorizedException: Raised for a 403 that does not refuse the
-          requested priority.
+        - UnauthorizedException: Raised for any other 403.
+        - EncryptionException: Raised when a public_key is given, but
+          end-to-end encryption is not enabled for the account (403).
         - BadRequestException: Raised when ask types are invalid, or when the
           API refuses the callback_url (400), for example a plain http:// URL.
         - InsufficientCreditsException: Raised on HTTP 429: the account's
@@ -2118,7 +2161,7 @@ class Werk24Client:
         # Context-managed for the same reason as the upload above: a pooled
         # session only pools if each response gives its connection back.
         async with session.post(url, data=data, headers=headers) as response:
-            await self._raise_for_priority_error(response, validated_priority)
+            await self._raise_for_refusal(response, validated_priority)
             # This endpoint answers 401 for a missing, malformed or unknown
             # token. This client always sends a well-formed Token header, so a
             # 401 here means the token itself was refused.

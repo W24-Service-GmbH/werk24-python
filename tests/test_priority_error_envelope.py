@@ -58,7 +58,7 @@ def _invalid(value="URGENT"):
 
 
 class _FakeResponse:
-    """The two things ``_raise_for_priority_error`` touches on a response."""
+    """The two things ``_raise_for_refusal`` touches on a response."""
 
     def __init__(self, status, payload, raises=None):
         self.status = status
@@ -164,20 +164,20 @@ class TestTheCallbackPathRaisesTypedExceptions:
     async def test_a_403_becomes_a_priority_error_not_an_auth_error(self):
         response = _FakeResponse(403, _too_high("PRIO2", "PRIO1"))
         with pytest.raises(PriorityTooHighError) as exc:
-            await Werk24Client._raise_for_priority_error(response)
+            await Werk24Client._raise_for_refusal(response)
         assert exc.value.account_tier == "PRIO2"
         assert exc.value.requested_priority == "PRIO1"
 
     async def test_a_400_becomes_a_priority_error_naming_what_was_sent(self):
         response = _FakeResponse(400, _invalid())
         with pytest.raises(InvalidPriorityError) as exc:
-            await Werk24Client._raise_for_priority_error(response, "PRIO4")
+            await Werk24Client._raise_for_refusal(response, "PRIO4")
         assert exc.value.invalid_value == "PRIO4"
 
     async def test_an_unrelated_4xx_falls_through_to_the_status_mapping(self):
         """Returning lets ``_raise_for_status`` answer, as it did before."""
         response = _FakeResponse(400, {"code": "400", "message": "nope"})
-        await Werk24Client._raise_for_priority_error(response)
+        await Werk24Client._raise_for_refusal(response)
 
         with pytest.raises(BadRequestException):
             Werk24Client._raise_for_status("https://example.com", 400)
@@ -185,11 +185,11 @@ class TestTheCallbackPathRaisesTypedExceptions:
     async def test_a_status_that_is_never_a_priority_refusal_is_not_read(self):
         """A 500 body is not worth decoding, so it must not even be touched."""
         response = _FakeResponse(500, None, raises=AssertionError("body was read"))
-        await Werk24Client._raise_for_priority_error(response)
+        await Werk24Client._raise_for_refusal(response)
 
     async def test_an_undecodable_body_is_left_to_the_status_mapping(self):
         response = _FakeResponse(403, None, raises=ValueError("not json"))
-        await Werk24Client._raise_for_priority_error(response)
+        await Werk24Client._raise_for_refusal(response)
 
 
 class _ResponseContext:
@@ -252,7 +252,7 @@ async def _call_with_callback(client, response, priority):
 class TestReadDrawingWithCallbackIsActuallyWired:
     """The mapping has to be reachable from the public method, not just exist.
 
-    Testing ``_raise_for_priority_error`` on its own leaves the one line that
+    Testing ``_raise_for_refusal`` on its own leaves the one line that
     calls it, and the ``validated_priority`` it passes, free to regress without
     a single test noticing. These drive the real method.
     """
